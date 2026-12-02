@@ -1,9 +1,11 @@
 # AWS Deployment Architecture
 
-Status: Proposed  
+Status: Historical deployment proposals
 Version: 0.2
 Phase: 5 / P5-03
 Last Updated: 2026-10-23
+
+> 현재 운영 구성은 [Architecture Overview](../architecture/overview.md)와 [Deployment Environments](environments.md)를 참고한다. 아래 Vercel·EC2 구성은 당시 배포 검토 기록이다.
 
 ## 1. Decision summary
 

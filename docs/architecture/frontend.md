@@ -447,20 +447,10 @@ Phase 4의 현재 구현 범위는 다음과 같다.
 
 추천 계산과 추천 이유 생성은 계속 Backend Domain의 책임이다. Web은 API의 rank를 그대로 표시하고 임의의 점수나 근거를 만들지 않는다.
 
-## 17. Deployment Boundary and Readiness
+## 17. Production Deployment Boundary
 
-현재 저장소에는 특정 배포 플랫폼을 확정한 실행 설정이 없다. Architecture의 목표 환경은 GCP이지만 Next.js, NestJS, PostgreSQL에 사용할 구체적인 GCP 서비스와 네트워크 토폴로지는 아직 결정되지 않았다.
+AWS Amplify Hosting이 [루트 빌드 설정](../../amplify.yml)에 따라 `apps/web`을 빌드한다. 브라우저는 동일 출처의 Next.js Route Handler를 호출한다. Route Handler는 HTTPS 요청에 HMAC 서명을 붙여 API Gateway HTTP API로 보내고, Lambda에서 실행되는 NestJS가 서명을 검증한다.
 
-현재 확인된 배포 전 필수 작업은 다음과 같다.
+Amplify SSR Compute 역할은 SSM Parameter Store의 HMAC `SecureString`을 읽는다. Amplify 빌드는 서버 환경에 API 주소, SSM 리전과 파라미터 이름 등 조회에 필요한 설정을 전달한다. Lambda는 SSM에서 HMAC 비밀값과 DB 비밀번호를 읽고 TLS로 Neon PostgreSQL의 pooled endpoint에 연결한다.
 
-- Next.js와 NestJS의 런타임 서비스 및 리전 선택
-- 운영 PostgreSQL 인스턴스, private connectivity, backup 및 복구 정책 선택
-- `API_BASE_URL`과 `DATABASE_*`를 플랫폼의 Secret/환경 변수로 주입하고 저장소에 비밀값을 커밋하지 않는 절차
-- 배포 전에 `db:migrate`를 한 번만 실행하는 release job과 실패 시 중단/복구 절차
-- 승인된 catalog만 별도 절차로 seed/활성화하는 정책; 기본 `is_active=false`는 유지
-- API health/readiness endpoint, 구조화 로그, 오류 추적 및 알림 추가
-- 외부 HTTPS 종단과 Web→API 내부 통신 보안 결정
-
-브라우저는 Web의 동일 출처 Route Handler만 호출하므로 현재 구조에서는 브라우저→NestJS CORS가 필요하지 않다. 향후 브라우저가 API를 직접 호출하도록 바꾸는 경우에만 허용 origin을 명시적으로 제한한다.
-
-상세한 로컬/CI 검증과 단계별 배포 제안은 `docs/testing/frontend-e2e.md`를 따른다.
+운영 변수와 역할은 [Deployment Environments](../deployment/environments.md), 배포 절차는 [Release Process](../deployment/release-process.md), 로컬·CI 검증은 [Frontend E2E](../testing/frontend-e2e.md)를 참고한다.

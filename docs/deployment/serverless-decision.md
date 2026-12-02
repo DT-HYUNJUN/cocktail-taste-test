@@ -1,9 +1,11 @@
 # Serverless Deployment Decision
 
-Status: Selected for Deployment Validation
+Status: Historical deployment decision
 Version: 0.3
 Phase: 5 / P5-04
 Last Updated: 2026-10-23
+
+> This record describes the original Vercel-based proposal. See [Deployment Environments](environments.md) and [Release Process](release-process.md) for the current Amplify deployment.
 
 ## 1. Decision
 

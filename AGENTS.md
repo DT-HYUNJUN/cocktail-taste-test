@@ -333,7 +333,9 @@ Primary stack:
 
 ### Infrastructure
 
-- GCP
+- AWS Amplify Hosting for Next.js
+- Amazon API Gateway HTTP API and AWS Lambda for NestJS
+- Neon PostgreSQL and AWS Systems Manager Parameter Store
 
 ---
 

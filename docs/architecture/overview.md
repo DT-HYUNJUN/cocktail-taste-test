@@ -48,9 +48,12 @@ Architecture의 목적은 특정 폴더 구조를 예쁘게 만드는 것이 아
 
 ## Infrastructure
 
-- GCP
+- AWS Amplify Hosting 및 CloudFront를 통한 Next.js 배포
+- Amazon API Gateway HTTP API와 AWS Lambda에서 실행되는 NestJS API
+- Neon PostgreSQL 및 AWS Systems Manager Parameter Store
+- 오류 추적은 Sentry, API Gateway와 Lambda 로그는 CloudWatch
 
-구체적인 GCP 서비스 선택은 Deployment Architecture에서 결정한다.
+운영 리전과 런타임 설정은 [Deployment Environments](../deployment/environments.md), 배포·검증·롤백 절차는 [Release Process](../deployment/release-process.md)에 정리한다.
 
 ---
 
@@ -62,11 +65,17 @@ Architecture의 목적은 특정 폴더 구조를 예쁘게 만드는 것이 아
 Browser
    │
    ▼
-Next.js Web
+CloudFront → AWS Amplify Hosting (Next.js Web)
    │
-   │ HTTPS
    ▼
-NestJS API
+Same-origin Next.js Route Handler ── HMAC secret ──► SSM Parameter Store
+   │
+   │ HTTPS / HMAC
+   ▼
+Amazon API Gateway HTTP API
+   │
+   ▼
+AWS Lambda (NestJS API) ── HMAC secret and DB password ──► SSM Parameter Store
    │
    ▼
 Application / Domain
@@ -78,7 +87,7 @@ Repository
 TypeORM
    │
    ▼
-PostgreSQL
+Neon PostgreSQL
 ```
 
 Frontend는 PostgreSQL에 직접 접근하지 않는다.
@@ -1504,15 +1513,11 @@ shadcn/ui Component는 `apps/web/src/shared/ui`에서 Repository-owned UI Primit
 
 현재 다음은 결정하지 않는다.
 
-- 구체적인 GCP 서비스
-- Docker deployment 구조
-- API Gateway 사용 여부
-- CDN 전략
+- Docker 기반 운영 배포 대안
 - Redis
 - Queue
 - Authentication provider
 - Analytics provider
-- Monitoring provider
 - Runtime validation library
 - API contract generation 방식
 - API versioning 방식

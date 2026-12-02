@@ -1,9 +1,8 @@
 # Deployment Environments and Operations
 
-Status: Production Deployment In Progress
-Version: 0.5
-Phase: 5 / P5-06A
-Last Updated: 2026-11-19
+Status: Current production configuration
+Version: 0.6
+Last Updated: 2026-12-02
 
 ## 1. Environment model
 
@@ -11,7 +10,7 @@ Last Updated: 2026-11-19
 |---|---|---|---|
 | Local | Next.js dev server | local NestJS + Docker PostgreSQL | implementation and integration testing |
 | CI | GitHub Actions | service-container PostgreSQL | deterministic validation; no deployment |
-| Production/demo candidate | AWS Amplify Hosting | API Gateway + Lambda + Neon | approved public demonstration only |
+| Production | AWS Amplify Hosting at `www.cocktailtaste.site` | API Gateway HTTP API + AWS Lambda + Neon PostgreSQL | public service |
 
 A permanent AWS staging stack is excluded by the budget. Validation uses local Docker and isolated test databases; real AWS/Neon validation requires separate approval. Production and test data must never share a database or branch.
 
@@ -21,9 +20,10 @@ Existing code requires:
 
 | Boundary | Variable | Production meaning |
 |---|---|---|
-| Amplify build/runtime | `API_BASE_URL`, `API_AWS_REGION`, `API_HMAC_SECRET_PARAMETER_NAME`, `API_REQUEST_TIMEOUT_MS` | Non-secret API origin and SSM lookup configuration |
+| Amplify build/runtime | `API_BASE_URL`, `API_AWS_REGION`, `API_HMAC_SECRET_PARAMETER_NAME`, `API_REQUEST_TIMEOUT_MS`, `SENTRY_DSN` | Server-side HTTP API URL including the `/prod` stage, SSM lookup settings, upstream timeout, and error monitoring |
 | Amplify SSR Compute role | `ssm:GetParameter` on the exact HMAC parameter | Runtime access to the signing secret without embedding it in build artifacts |
-| Lambda runtime | `DATABASE_*` | Neon pooled endpoint and least-privilege runtime role; cocktail reads plus shared-result `SELECT`/`INSERT`/`DELETE` |
+| Lambda runtime | `DATABASE_*`, `API_HMAC_SECRET_PARAMETER_NAME`, `DATABASE_PASSWORD_PARAMETER_NAME` | Neon pooled endpoint with verified TLS and names of the two SSM parameters |
+| Lambda execution role | `ssm:GetParameters` on the exact HMAC and DB password parameters | Runtime access to the shared HMAC secret and Neon password |
 | Migration/Seed | `MIGRATION_DATABASE_*` | Neon direct endpoint and approved maintenance role |
 | Backup | `BACKUP_DATABASE_*` | direct endpoint and read-only backup role |
 | Local API | `PORT`, `DATABASE_*` | NestJS listener and Docker PostgreSQL |
@@ -39,7 +39,6 @@ Existing code requires:
 - `shared_results` requires runtime `SELECT`, `INSERT`, and `DELETE`; it does not require `UPDATE`, `TRUNCATE`, `REFERENCES`, or `TRIGGER`. The currently deployed `cocktail_runtime_ro` name is legacy and should not be interpreted as the effective privilege policy.
 - Seed is a separate, manual, idempotent action. Current seed code rejects `is_active=true`; catalog activation requires the existing separate approval process.
 - Never run integration-test cleanup helpers against production. They already restrict the database name and local host, and production procedures must not weaken those guards.
-- Do not recreate or initialize the PostgreSQL volume during ordinary releases.
 
 ## 4. Backup and restore
 
@@ -67,7 +66,7 @@ If the budget owner selects scenario B, automation starts the instance only for 
 
 ## 7. Decision Required
 
-- Neon project/branch/database names, Singapore region approval, role grants, and credential rotation interval.
+- Credential rotation interval and any changes to Neon runtime grants.
 - Backup frequency, retention, RPO, and RTO.
 - Whether Amplify Hosting usage remains within the approved cost envelope.
 - Backup destination and client-side encryption recipient/key custody.
@@ -76,5 +75,5 @@ If the budget owner selects scenario B, automation starts the instance only for 
 
 The selected production region is AWS Singapore (`ap-southeast-1`) for Amplify, API Gateway, Lambda, SSM, and Neon (`aws-ap-southeast-1`). AWS CLI/SAM commands must always specify Singapore explicitly. Neon region selection is immutable for the project.
 
-The SAM template's `NoEcho` parameters are a validation-compatible draft, not approval to paste production secrets into a command. Production uses Parameter Store Standard `SecureString`; Amplify receives only non-secret lookup configuration and reads the HMAC value through its SSR Compute role. Keep pooled runtime and direct maintenance credentials separate. See `aws-deployment-readiness.md` for the approval boundaries.
+The [SAM template](../../infrastructure/sam/template.yaml) passes the names of the two `SecureString` parameters to Lambda. The [Amplify build specification](../../amplify.yml) passes the HMAC lookup settings to the Next.js server. Each runtime reads its permitted values from SSM. Keep pooled runtime and direct maintenance credentials separate. Follow the [production release runbook](release-process.md) when changing runtime configuration or deploying a release.
 
