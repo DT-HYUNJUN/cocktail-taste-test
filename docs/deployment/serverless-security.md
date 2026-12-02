@@ -3,7 +3,7 @@
 Status: Deployed / Runtime Validation In Progress
 Version: 0.2
 Phase: 5 / P5-04
-Last Updated: 2026-11-10
+Last Updated: 2026-12-02
 
 ## 1. Selected authentication design
 
@@ -11,7 +11,7 @@ The selected design is **B: HMAC verification at the NestJS Lambda entry point**
 
 An HTTP API Lambda authorizer payload contains headers, route data, query data, and request context, but its documented payload does not contain the original request body. It therefore cannot prove body integrity. A header-only authorizer plus a second body check would add another paid Lambda invocation without removing the integration-level verification.
 
-The browser remains anonymous and calls only the same-origin Amplify Hosting Next.js Route Handler. The Route Handler serializes the validated JSON once and signs:
+The browser remains anonymous and calls only the same-origin Amplify Hosting Next.js Route Handler. The recommendation Route Handler parses the JSON and serializes it once for signing.
 
 ```text
 timestamp-milliseconds + "\n"
@@ -37,7 +37,9 @@ The default acceptance window is five minutes (`API_HMAC_MAX_AGE_MS=300000`). Re
 
 This bounds replay exposure but does not provide one-time nonce storage. An intercepted request can still be replayed inside the window. TLS, a short window, throttling, a read-only recommendation operation, and secret rotation reduce impact. Full single-use replay prevention would require a shared nonce store and is deferred because it adds cost and operational state.
 
-For production, both Lambda and the Amplify SSR Route Handler read the current secret from the same SSM Parameter Store `SecureString`. Amplify uses an SSR Compute role restricted to that exact parameter; the secret is not written to `.env.production` or a deployment artifact. During rotation, retain the old value temporarily as Lambda `API_HMAC_PREVIOUS_SECRET`, update the SSM current value, verify Amplify traffic, then remove the previous value after the maximum request window plus deployment propagation time. Never log either value.
+Lambda and the Amplify SSR Route Handler read the current HMAC secret from the same SSM Parameter Store `SecureString`. The Amplify SSR Compute role uses `ssm:GetParameter` on the signing parameter. The Lambda execution role uses `ssm:GetParameters` on the signing parameter and the Neon database password parameter. Keep decrypted values out of build files and deployment artifacts.
+
+Both runtimes cache the retrieved value for the life of a warm instance. Plan a coordinated runtime refresh and verify signed traffic on the new deployments after updating the SSM value. The Lambda verifier accepts `API_HMAC_PREVIOUS_SECRET` during an approved overlap, which requires a separate secure delivery method because the SAM template supplies only the current parameter name. Remove the previous value after the runtime transition and maximum request window have elapsed. Never log either value.
 
 ## 3. Timeout and retry
 
@@ -51,7 +53,7 @@ The retry is allowed only because recommendation generation is read-only and det
 
 ## 4. Lambda and database failure behavior
 
-The Lambda boundary converts initialization and database-readiness failures to a generic HTTP 503. The adapter continues to map normal NestJS validation and application responses. `GET /health` remains DB-independent liveness, but it is still HMAC-protected at the Lambda endpoint. `/health/ready` performs the existing database readiness check.
+The Lambda boundary converts initialization and database-readiness failures to a generic HTTP 503. The adapter continues to map normal NestJS validation and application responses. Both health routes require HMAC at the Lambda endpoint. The NestJS liveness handler returns `{ status: "ok" }`. The readiness handler runs a database query.
 
 Database recovery remains bounded to one reconnect. No exception stack or connection secret is returned. CloudWatch access logs contain request ID, route key, status, and response length only.
 
@@ -63,13 +65,13 @@ Neon's guidance identifies `verify-full` as the traditional fully verified mode,
 
 ## 6. Cost controls
 
-The SAM draft applies a default HTTP API rate of 5 requests/second with a burst of 10, Lambda reserved concurrency of 2, and 14-day retention for Lambda and API access logs. The application also rejects bodies above 64 KiB, although API Gateway can still receive and charge for a request before Lambda rejects it.
+The SAM template sets the default HTTP API rate to 5 requests per second with a burst of 10 and 14-day retention for Lambda and API access logs. Review the function's effective concurrency in AWS when preparing a release. The application also rejects bodies above 64 KiB, although API Gateway can still receive and charge for a request before Lambda rejects it.
 
 Because authentication occurs in the integration Lambda, unauthorized traffic still incurs API Gateway and Lambda request cost. A Lambda authorizer would also incur authorizer invocations and cannot validate the body. Operational controls remain AWS Budgets alerts at 50/80/100%, Cost Anomaly Detection review, throttling review, and an emergency procedure to set function reserved concurrency to zero. Budgets are alerts, not a hard spending limit.
 
 ## 7. SAM status and deployment boundary
 
-The SAM template is a local draft only. It has no Lambda authorizer because the selected body-HMAC design makes authorizer invoke permission inapplicable. SAM-generated API integration permission is still required and is produced by the `HttpApi` event transform.
+The [SAM template](../../infrastructure/sam/template.yaml) configures API Gateway HTTP API integration, Lambda, and runtime access to SSM. The `HttpApi` event transform supplies the API integration permission. The Lambda entry point verifies body HMAC before starting NestJS or performing business logic.
 
 Local validation on 2026-10-23:
 
@@ -79,7 +81,7 @@ sam validate --lint --template-file infrastructure/sam/template.yaml
 
 Result: valid SAM template with SAM CLI 1.170.0. This validates template structure and lint rules; it is not proof of successful CloudFormation deployment or runtime behavior.
 
-`ApiHmacSecret` is a `NoEcho` parameter only to make the draft fail closed. `NoEcho` is not a complete production secret-management solution. Before deployment, choose an approved injection path (for example encrypted deployment parameters or a managed secret service after cost review), prevent values from entering command history or change sets, and test rotation.
+`ApiHmacSecretParameterName` and `DatabasePasswordParameterName` identify SSM parameters. Use the [production release procedure](release-process.md) to review IAM and verify the deployed runtime.
 
 No AWS or Neon resource was created or modified in P5-04.
 

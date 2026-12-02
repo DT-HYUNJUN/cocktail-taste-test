@@ -5,6 +5,8 @@ Version: 0.2
 Phase: 5 / P5-06A
 Last Updated: 2026-11-19
 
+> This document retains the P5-06A provisioning decisions and verification results. Follow the [current Release Process](release-process.md) for Amplify configuration, runtime SSM access, and operations.
+
 ## 1. Readiness decision
 
 The repository is locally ready to enter an explicitly approved P5-06B provisioning run. No AWS or Neon resource has been created or changed in P5-06A.

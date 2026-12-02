@@ -1,6 +1,6 @@
 # Neon PostgreSQL Integration
 
-Status: Deployment Ready Locally / Neon Validation Pending
+Status: Production connection policy / historical provisioning checks
 Version: 0.3
 Phase: 5 / P5-06A
 Last Updated: 2026-11-19
@@ -29,7 +29,7 @@ The current Free plan advertises $0 with no time limit or credit card requiremen
 
 Neon does not list Seoul. Production Lambda and Neon use Singapore (`ap-southeast-1` / `aws-ap-southeast-1`). A Neon project region is fixed after creation; moving region requires a new project and migration. Real client-to-Singapore and cold/warm latency must remain part of production monitoring.
 
-Scale to zero occurs after five inactive minutes on Free. A first request resumes compute and may add several hundred milliseconds plus Lambda/NestJS cold-start time. Do not use keep-warm traffic to defeat the idle policy. Vercel's one bounded retry and recoverable user flow remain required.
+When idle compute suspends, the first request can include Neon resume and Lambda/NestJS startup time. Allow for that combined cold path in release checks. The Amplify-hosted recommendation Route Handler can retry transient upstream failures once, and the UI preserves completed answers for a user retry.
 
 ## 3. Environment variables
 
@@ -39,13 +39,15 @@ Scale to zero occurs after five inactive minutes on Free. A first request resume
 DATABASE_HOST=<endpoint-id>-pooler.<region>.aws.neon.tech
 DATABASE_PORT=5432
 DATABASE_USER=<least-privilege-runtime-role>
-DATABASE_PASSWORD=<secret>
+DATABASE_PASSWORD_PARAMETER_NAME=<SSM SecureString parameter name>
 DATABASE_NAME=<database>
 DATABASE_SSL_MODE=verify-full
 DATABASE_POOL_MAX=1
 DATABASE_CONNECTION_TIMEOUT_MS=5000
 DATABASE_IDLE_TIMEOUT_MS=30000
 ```
+
+Lambda loads the password from the named SSM parameter during runtime initialization.
 
 ### Migration and Seed (direct endpoint)
 
@@ -75,7 +77,7 @@ Migration runs before Seed. Seed is never automatic. Catalog activation is a sep
 
 Production/Lambda defaults to `verify-full` (`rejectUnauthorized: true`) using Node's trusted CA store and hostname validation. `require` remains an explicit compatibility escape hatch with certificate verification disabled and is not approved as the production default. Local Docker explicitly uses `disable`.
 
-The runtime pool remains one connection per warm Lambda environment; reserved concurrency 2 bounds the initial application-side pool total. Neon pooling protects the backend from many client connections, but actual parallel/cold behavior must be measured. Direct maintenance jobs also use pool size 1.
+The SAM template limits the runtime pool to one connection per Lambda environment. Review effective Lambda concurrency and Neon pooler capacity before changing traffic limits. Direct maintenance jobs also use pool size 1.
 
 ## 5. Seed safety
 
@@ -88,7 +90,7 @@ The runtime pool remains one connection per warm Lambda environment; reserved co
 - An explicitly activated local row remained active after the second Seed run.
 - An all-inactive catalog returns a valid empty recommendation result.
 
-## 6. Verification boundary
+## 6. Historical P5-06A verification boundary
 
 Locally verified: migration first/repeat execution, Seed first/repeat execution, stable IDs, field constraints, inactive filtering, recommendation behavior, bounded reconnect, logical dump, isolated restore, and restored counts/migration history.
 

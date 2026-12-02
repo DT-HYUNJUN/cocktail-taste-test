@@ -9,7 +9,11 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "screenshots": "playwright test --config portfolio/playwright.config.ts",
+    "screenshots:production": "playwright test --config portfolio/playwright.config.ts --grep @production",
+    "screenshots:controlled": "playwright test --config portfolio/playwright.config.ts --grep @controlled",
+    "screenshots:recommendation": "playwright test --config portfolio/playwright.config.ts --grep @recommendation"
   },
   "dependencies": {
     "@aws-sdk/client-ssm": "^3.1156.0",
