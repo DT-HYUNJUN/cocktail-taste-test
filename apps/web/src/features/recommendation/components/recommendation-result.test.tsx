@@ -3,7 +3,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useAssessmentStore } from "../../assessment/model/assessment-store";
-import { clearRecommendationResult, loadRecommendationResult, saveRecommendationResult } from "../model/result-snapshot";
+import {
+  clearRecommendationResult,
+  loadRecommendationResult,
+  saveRecommendationResult,
+} from "../model/result-snapshot";
 import { RecommendationResult } from "./recommendation-result";
 
 const pushMock = vi.hoisted(() => vi.fn());
@@ -12,7 +16,11 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock }),
 }));
 
-function createRecommendation(id: string, rank: number, reasons: RecommendationItem["reasons"] = []): RecommendationItem {
+function createRecommendation(
+  id: string,
+  rank: number,
+  reasons: RecommendationItem["reasons"] = [],
+): RecommendationItem {
   return {
     rank,
     cocktail: {
@@ -133,9 +141,12 @@ describe("RecommendationResult", () => {
       }),
     ).toBeVisible();
 
-    expect(within(card).getByText("선호하는 단맛·청량감과 잘 어울려요")).toBeVisible();
+    expect(within(card).getByText("선호하는 맛 특성이 잘 맞아요: 단맛·청량감")).toBeVisible();
     expect(within(card).getByRole("heading", { name: "이 한 잔의 맛" })).toBeVisible();
-    expect(within(card).getByRole("meter", { name: "산미 4점" })).toHaveAttribute("aria-valuenow", "4");
+    expect(within(card).getByRole("meter", { name: "산미 4점" })).toHaveAttribute(
+      "aria-valuenow",
+      "4",
+    );
     expect(within(card).getByText("매우 높음")).toBeVisible();
   });
 

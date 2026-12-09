@@ -49,12 +49,12 @@ AI 활용 개발 경험을 요구하는 채용 공고가 증가하는 환경에�
 
 AI를 활용하여 프론트엔드뿐만 아니라 백엔드, 데이터베이스, 클라우드 인프라까지 개발 범위를 확장하고, 서비스의 기획부터 배포 및 운영까지 전체 생명주기를 이해하는 것을 목표로 했습니다.
 
-### 프로젝트 핵심 역량
+### 프로젝트 하이라이트
 
-- **Problem Solving:** 서로 다른 취향 정보의 의미와 우선순위를 고려한 추천 알고리즘 설계
-- **Frontend Architecture:** Next.js App Router 기반 Feature 중심 구조 및 상태 관리 책임 분리
-- **Harness Engineering:** AI가 준수해야 하는 설계 원칙과 자동화된 검증 환경 구축
-- **Full-stack Lifecycle:** API, 데이터베이스, 클라우드 배포 및 운영 환경 구축
+- **Recommendation Domain** — 5개 맛 지표와 범주형 취향 정보를 활용한 결정론적 추천 알고리즘 설계
+- **Frontend Architecture** — Zustand와 TanStack Query의 책임 분리, 상태 복구 및 API 경계 설계
+- **Harness Engineering** — AGENTS.md, 도메인 불변 조건, 아키텍처 검증 및 자동화된 Quality Gate 구축
+- **Full-stack Deployment** — AWS 서버리스 기반 서비스 배포, 모니터링 및 암호화 백업 환경 구성
 
 ## 2. 주요 기능
 
@@ -385,6 +385,8 @@ _로딩 및 오류 화면은 네트워크 응답을 제어한 테스트 환경�
 
 Feature-Sliced Design의 의존성 원칙을 참고하여 Next.js App Router에 적합한 Feature 중심 구조를 설계했습니다.
 
+현재는 app, features, shared 레이어를 중심으로 구성하고 있으며, 독립적인 도메인 표현이 필요한 경우 entities 레이어를 도입할 수 있도록 의존성 규칙을 정의했습니다.
+
 ```text
 app
  ↓
@@ -532,7 +534,7 @@ pnpm test:integration
 
 Playwright 브라우저 테스트는 결정론적인 HTTP Fixture를 사용해 사용자 흐름을 검증합니다. 실제 PostgreSQL 연결 및 NestJS HTTP 동작은 별도의 통합 테스트와 API E2E 테스트에서 검증합니다.
 
-GitHub Actions는 Pull Request를 대상으로 각 검증 계층을 실행하도록 구성했습니다.
+GitHub Actions를 통해 Pull Request 및 main 브랜치 Push 시 Quality Gate, 브라우저 E2E, PostgreSQL 통합 테스트, API E2E 테스트를 자동으로 실행하도록 구성했습니다.
 
 **관련 문서**
 
@@ -585,7 +587,12 @@ pnpm install --frozen-lockfile
 
 ### Local Development
 
-로컬 데이터베이스 및 API 환경 변수를 구성한 뒤 PostgreSQL을 실행합니다.
+로컬 실행 전 각 애플리케이션의 환경 변수 예시 파일을 참고하여 환경을 구성합니다.
+
+- [API 환경 변수 예시](apps/api/.env.example)
+- [Web 환경 변수 예시](apps/web/.env.example)
+
+Web과 API의 `API_HMAC_SECRET`은 동일한 값을 사용해야 하며, 실제 운영 환경의 인증 정보는 사용하지 않습니다.
 
 ```bash
 docker compose up -d postgres
